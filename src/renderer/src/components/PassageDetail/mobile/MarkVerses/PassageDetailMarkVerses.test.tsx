@@ -324,6 +324,7 @@ const mockGlobalState = {
   projectsLoaded: [],
   projType: '',
   remoteBusy: false,
+  writeBusy: false,
   saveResult: undefined as string | undefined,
   snackAlert: undefined as AlertSeverity | undefined,
   snackMessage: <></>,

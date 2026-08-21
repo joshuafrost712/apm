@@ -43,6 +43,13 @@ export interface GlobalState {
   projectsLoaded: string[]; //verified
   projType: string; //verified //useHome, useProjectType
   remoteBusy: boolean; //verified //datachanges, unsavedcontext, teamactions,consultantcheck, audiotable
+  // True only while a user-initiated write is in flight. remoteBusy also goes
+  // true for background sync (DataChanges recomputes it from the Orbit request
+  // queue), so it cannot be used to gate clicks: the poller would refuse or
+  // delay them. Set this through useWriteBusy, which sets both flags, except
+  // for a release at a site that never cleared remoteBusy before, which uses
+  // useReleaseClickGate (only useTeamActions does).
+  writeBusy: boolean; //verified //unsavedcontext, teamactions, assignsection, projectsort, consultantcheck, datachanges
   saveResult: string | undefined; //verified //PassageDetailContext, UnsavedContext
   snackAlert: AlertSeverity | undefined; //verified //SnackBar
   snackMessage: React.JSX.Element; //verified //SnackBar

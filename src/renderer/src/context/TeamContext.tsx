@@ -114,7 +114,8 @@ const initState = {
   teamCreate: (
     team: Organization,
     process: string,
-    cb?: (org: string) => Promise<void>
+    cb?: (org: string) => Promise<void>,
+    onError?: () => void
   ) => {},
   teamUpdate: (team: OrganizationD) => {},
   teamDelete: async (team: RecordIdentity) => {},
@@ -570,9 +571,10 @@ const TeamProvider = (props: IProps) => {
   const teamCreate = (
     team: Organization,
     process: string,
-    cb?: (org: string) => Promise<void>
+    cb?: (org: string) => Promise<void>,
+    onError?: () => void
   ) => {
-    orbitTeamCreate(team, process, cb);
+    orbitTeamCreate(team, process, cb, onError);
   };
 
   const teamUpdate = (team: OrganizationD) => {

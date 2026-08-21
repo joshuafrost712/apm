@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useContext } from 'react';
 import { useGlobal } from '../context/useGlobal';
+import { useWriteBusy } from '../context/useWriteBusy';
 import { shallowEqual } from 'react-redux';
 import {
   IAssignSectionStrings,
@@ -92,7 +93,8 @@ function AssignSection(props: IProps) {
   const remote = coordinator?.getSource('remote') as JSONAPISource;
   const backup = coordinator?.getSource('backup') as IndexedDBSource;
   const [errorReporter] = useGlobal('errorReporter');
-  const [busy, setBusy] = useGlobal('remoteBusy');
+  const [busy] = useGlobal('remoteBusy');
+  const setBusy = useWriteBusy();
   const [user] = useGlobal('user');
   const [org] = useGlobal('organization');
   const [open, setOpen] = useState(visible);

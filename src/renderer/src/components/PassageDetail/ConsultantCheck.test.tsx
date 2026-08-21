@@ -37,6 +37,7 @@ jest.mock('../../context/useGlobal', () => ({
     const mockValues: Record<string, any> = {
       memory: mockMemory,
       remoteBusy: false,
+      writeBusy: false,
     };
     return [mockValues[key], jest.fn()];
   }),
@@ -45,6 +46,7 @@ jest.mock('../../context/useGlobal', () => ({
       const mockValues: Record<string, any> = {
         memory: mockMemory,
         remoteBusy: false,
+        writeBusy: false,
       };
       return mockValues[key];
     })

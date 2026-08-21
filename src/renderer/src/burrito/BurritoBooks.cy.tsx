@@ -260,6 +260,7 @@ describe('BurritoBooks', () => {
     projectsLoaded: [PROJ_ID],
     projType: '',
     remoteBusy: false,
+    writeBusy: false,
     saveResult: undefined,
     snackAlert: undefined,
     snackMessage: (<></>) as React.JSX.Element,

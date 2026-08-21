@@ -8,6 +8,7 @@ import {
   useCallback,
 } from 'react';
 import { useGetGlobal, useGlobal } from '../context/useGlobal';
+import { canReleaseWriteBusy } from '../context/useWriteBusy';
 import { infoMsg, logError, Severity, useCheckOnline } from '../utils';
 import { useInterval } from '../utils/useInterval';
 import Memory from '@orbit/memory';
@@ -39,6 +40,7 @@ export function DataChanges(props: PropsWithChildren) {
   const remote = coordinator?.getSource('remote') as JSONAPISource; //to check busy
   const [loadComplete] = useGlobal('loadComplete');
   const [, setBusy] = useGlobal('remoteBusy');
+  const [, setWriteBusy] = useGlobal('writeBusy');
   const [, setDataChangeCount] = useGlobal('dataChangeCount');
   const [, setOrbitRetries] = useGlobal('orbitRetries');
   const [connected] = useGlobal('connected'); //verified this is not used in a function 2/18/25
@@ -87,7 +89,15 @@ export function DataChanges(props: PropsWithChildren) {
         : null;
     setDataDelay(newDelay);
 
-    if (!remote) setBusy(false);
+    if (!remote) {
+      setBusy(false);
+      // With no remote source there is no busy interval either (see
+      // setBusyDelay below), so this is the only place a write flag left set
+      // can be released in an offline or offlineOnly session. Unlike the
+      // backstop further down it is deliberately unguarded: with no interval
+      // there is no second chance, and a guard here could strand the flag.
+      setWriteBusy(false);
+    }
     // the busy delay is doubled if we aren't connected yet
     // but should be because we have authenticated.
     setBusyDelay(
@@ -111,6 +121,23 @@ export function DataChanges(props: PropsWithChildren) {
       });
     } else if (checkBusy !== getGlobal('remoteBusy')) {
       setBusy(checkBusy);
+    }
+    // Backstop for the write flag: remoteBusy has always been recomputed here,
+    // so a stuck one recovered on the next tick. Give writeBusy the same net.
+    // anySaving() is called rather than the memoized `saving` above because
+    // this useCallback only depends on [remote, user] and would hold a stale
+    // value. It reads toolsChangedRef, a ref, so the stale closure still sees
+    // current state. If anySaving ever moves onto React state, this call has to
+    // move into the dependency array or the backstop will clear mid-save.
+    if (
+      canReleaseWriteBusy(
+        getGlobal('writeBusy'),
+        Boolean(checkBusy),
+        anySaving(),
+        getGlobal('importexportBusy')
+      )
+    ) {
+      setWriteBusy(false);
     }
     perfRecordMs('DataChanges.updateBusy', performance.now() - t0);
     // eslint-disable-next-line react-hooks/exhaustive-deps

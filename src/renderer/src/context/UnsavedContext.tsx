@@ -2,6 +2,7 @@
 import React, { PropsWithChildren, useEffect, useRef, useState } from 'react';
 // see: https://upmostly.com/tutorials/how-to-use-the-usecontext-hook-in-react
 import { useGetGlobal, useGlobal } from '../context/useGlobal';
+import { useWriteBusy } from './useWriteBusy';
 import { IMainStrings } from '../model';
 import { waitForIt } from '../utils/waitForIt';
 import { useSnackBar } from '../hoc/SnackBar';
@@ -58,7 +59,7 @@ const UnsavedContext = React.createContext({
 
 const UnsavedProvider = (props: PropsWithChildren) => {
   const t: IMainStrings = useSelector(mainSelector, shallowEqual);
-  const [, setBusy] = useGlobal('remoteBusy');
+  const setBusy = useWriteBusy();
   const [alertOpen, setAlertOpen] = useGlobal('alertOpen'); //global because planSheet checks it //verified this is not used in a function 2/18/25
   const saveConfirm = React.useRef<(() => any) | undefined>(undefined);
   const { showMessage } = useSnackBar();
@@ -271,16 +272,20 @@ const UnsavedProvider = (props: PropsWithChildren) => {
       });
   };
 
+  // Waits on writeBusy rather than remoteBusy, so a click is held only for a
+  // user-initiated write and never for background sync. remoteBusy is also
+  // true whenever the Orbit request queue is non-empty or orbitRetries is
+  // spent, neither of which the click has to wait for.
   const checkSavedFn = (method: () => any) => {
     const timeout =
-      getGlobal('remoteBusy') || getGlobal('importexportBusy') || anySaving()
+      getGlobal('writeBusy') || getGlobal('importexportBusy') || anySaving()
         ? 200
         : 0;
     setTimeout(() => {
       waitForIt(
         'checkSavedFn',
         () =>
-          !getGlobal('remoteBusy') &&
+          !getGlobal('writeBusy') &&
           !getGlobal('importexportBusy') &&
           !anySaving(),
         () => false,

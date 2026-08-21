@@ -90,7 +90,7 @@ export function WorkflowSteps() {
 
   const handleSelect = (item: string) => {
     if (recording || commentRecording) return;
-    if (getGlobal('remoteBusy')) {
+    if (getGlobal('writeBusy')) {
       showMessage(ts.wait);
       return;
     }

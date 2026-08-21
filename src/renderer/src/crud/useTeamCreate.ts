@@ -197,7 +197,8 @@ export const useTeamCreate = () => {
   return (
     organization: Organization,
     process: string,
-    cb?: (org: string) => void
+    cb?: (org: string) => void,
+    onError?: () => void
   ) => {
     const {
       name,
@@ -228,11 +229,15 @@ export const useTeamCreate = () => {
           if (cb) cb(org);
         })
         .catch((err) => {
+          onError?.();
           checkOnline((online) => {
             workingOnItRef.current = false;
             offlineError({ ts, online, showMessage, err });
           });
         });
     }
+    // No else: when a create is already running this call does nothing, and
+    // onError must not fire. The flags are single booleans, so releasing here
+    // would clear the hold the running create still needs.
   };
 };
