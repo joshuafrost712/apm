@@ -7,7 +7,10 @@ import os from 'os';
 
 const redirectUri = 'http://localhost/callback';
 
-const keytarService = 'electron-openid-oauth';
+// APM Dev build: distinct keychain service so this app does not share the
+// installed Audio Project Manager's refresh token. Without this, logging out of
+// one app invalidates the other's session.
+const keytarService = 'electron-openid-oauth-apm-dev';
 const keytarAccount = os.userInfo().username;
 const { apiIdentifier, auth0Domain, desktopId } = envVariables;
 
