@@ -193,6 +193,15 @@
       "entitlements": "env-config/entitlements.mac.plist",
       "entitlementsInherit": "env-config/entitlements.mac.plist",
       "gatekeeperAssess": false,
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
       "extendInfo": {
         "NSMicrophoneUsageDescription": "Please give us access to your microphone"
       }
