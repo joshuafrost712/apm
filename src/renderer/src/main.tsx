@@ -49,6 +49,7 @@ const renderApp = (fingerprint: string, projectsLoaded: string[] = []) => {
     coordinator,
     memory,
     remoteBusy: true, //prevent datachanges until after login
+    writeBusy: false, //no user write is in flight at startup
     dataChangeCount: 0,
     saveResult: undefined,
     snackMessage: (<></>) as React.JSX.Element,

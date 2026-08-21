@@ -127,7 +127,7 @@ export default function MobileWorkflowSteps() {
   const hasMultipleOptions = dropdownOptions.length > 1;
 
   const handleSelect = (id: string) => () => {
-    if (getGlobal('remoteBusy')) {
+    if (getGlobal('writeBusy')) {
       showMessage(ts.wait);
       return;
     }
@@ -138,7 +138,7 @@ export default function MobileWorkflowSteps() {
 
   const isInteractionBlocked = () => {
     if (recording || commentRecording) return true;
-    if (getGlobal('remoteBusy')) {
+    if (getGlobal('writeBusy')) {
       showMessage(ts.wait);
       return true;
     }
@@ -263,7 +263,7 @@ export default function MobileWorkflowSteps() {
               onClick={(e) => {
                 if (!hasMultipleOptions) return;
                 if (recording || commentRecording) return;
-                if (getGlobal('remoteBusy')) {
+                if (getGlobal('writeBusy')) {
                   showMessage(ts.wait);
                   return;
                 }

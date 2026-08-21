@@ -11,6 +11,7 @@ import { ISharedStrings, ProjectD } from '../../../model';
 import related from '../../../crud/related';
 import { findRecord } from '../../../crud/tryFindRecord';
 import { useGlobal } from '../../../context/useGlobal';
+import { useWriteBusy } from '../../../context/useWriteBusy';
 import { IconButton, Stack } from '@mui/material';
 import ResetIcon from '@mui/icons-material/SettingsBackupRestore';
 import { PriButton } from '../../StepEditor';
@@ -31,7 +32,7 @@ export function ProjectSort({ teamId, onClose }: IProps) {
     updateGeneralBooks,
     checkScriptureBooks,
   } = React.useContext(TeamContext).state;
-  const [, setBusy] = useGlobal('remoteBusy');
+  const setBusy = useWriteBusy();
   const { getOrgDefault, setOrgDefault } = useOrgDefaults();
   const [sortKey, setSortKey] = React.useState<SortArr>([]);
   const defSort = React.useRef<SortArr | undefined>(undefined);

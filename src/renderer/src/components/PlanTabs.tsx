@@ -70,7 +70,7 @@ const ScrollableTabsButtonAuto = (props: IProps) => {
   }, [scripture, flat]);
 
   const handleChange = (event: any, value: number) => {
-    if (getGlobal('remoteBusy')) return;
+    if (getGlobal('writeBusy')) return;
     setTab(value);
   };
   const organizedBy = getOrganizedBy(false);

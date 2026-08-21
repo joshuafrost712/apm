@@ -161,6 +161,7 @@ const createInitialState = (
   projectsLoaded: [],
   projType: '',
   remoteBusy: false,
+  writeBusy: false,
   saveResult: undefined,
   snackAlert: undefined,
   snackMessage: (<></>) as React.JSX.Element,
@@ -253,7 +254,7 @@ const mountMobileWorkflowSteps = ({
   currentstep = 'step-1',
   workflow,
   completedStepIds = [],
-  remoteBusy = false,
+  writeBusy = false,
   recording = false,
   commentRecording = false,
   isStepProgression = false,
@@ -264,7 +265,7 @@ const mountMobileWorkflowSteps = ({
   currentstep?: string;
   workflow?: ICtxState['workflow'];
   completedStepIds?: string[];
-  remoteBusy?: boolean;
+  writeBusy?: boolean;
   recording?: boolean;
   commentRecording?: boolean;
   isStepProgression?: boolean;
@@ -300,7 +301,7 @@ const mountMobileWorkflowSteps = ({
       else orbitCache.set(type, recs);
     },
   };
-  const initialState = createInitialState({ remoteBusy, memory: mem });
+  const initialState = createInitialState({ writeBusy, memory: mem });
 
   cy.mount(
     <MemoryRouter>
@@ -394,8 +395,8 @@ describe('MobileWorkflowSteps', () => {
       cy.get('@setCurrentStep').should('not.have.been.called');
     });
 
-    it('blocks step selection and shows wait message when remote is busy', () => {
-      mountMobileWorkflowSteps({ isStepProgression: true, remoteBusy: true });
+    it('blocks step selection and shows wait message when a write is in flight', () => {
+      mountMobileWorkflowSteps({ isStepProgression: true, writeBusy: true });
 
       cy.get('[data-cy="workflow-step"]').eq(1).click();
 
@@ -435,10 +436,10 @@ describe('MobileWorkflowSteps', () => {
       cy.get('[role="menu"]').should('not.exist');
     });
 
-    it('blocks passage dropdown and shows wait message when remote is busy', () => {
+    it('blocks passage dropdown and shows wait message when a write is in flight', () => {
       mountMobileWorkflowSteps({
         isStepProgression: true,
-        remoteBusy: true,
+        writeBusy: true,
         section: mockSection,
         extraMemoryRecords: mockSectionPassageRecords,
       });
@@ -571,11 +572,11 @@ describe('MobileWorkflowSteps', () => {
       cy.get('@setCurrentStep').should('not.have.been.called');
     });
 
-    it('blocks passage click and shows wait message when remote is busy', () => {
+    it('blocks passage click and shows wait message when a write is in flight', () => {
       mountMobileWorkflowSteps({
         section: mockSection,
         extraMemoryRecords: mockSectionPassageRecords,
-        remoteBusy: true,
+        writeBusy: true,
       });
 
       cy.get('[data-cy="passage-step"]').eq(1).click();

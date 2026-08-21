@@ -3,6 +3,7 @@ import { shallowEqual, useSelector } from 'react-redux';
 import { ICardsStrings, ISharedStrings } from '../../model';
 import { cardsSelector, sharedSelector } from '../../selector';
 import { useGlobal } from '../../context/useGlobal';
+import { useReleaseClickGate, useWriteBusy } from '../../context/useWriteBusy';
 import { TeamContext } from '../../context/TeamContext';
 import { TokenContext } from '../../context/TokenProvider';
 import { useRole } from '../../crud';
@@ -16,7 +17,8 @@ import type { ITeamDialog } from './TeamDialog';
 export function useTeamActions() {
   const ctx = useContext(TeamContext);
   const { teamCreate, isDeleting } = ctx.state;
-  const [, setBusy] = useGlobal('remoteBusy');
+  const setBusy = useWriteBusy(); //sets remoteBusy too, as this site always has
+  const releaseClickGate = useReleaseClickGate(); //see handleAddCommit
   const [offline] = useGlobal('offline');
   const [connected] = useGlobal('connected');
   const [offlineOnly] = useGlobal('offlineOnly');
@@ -51,10 +53,25 @@ export function useTeamActions() {
     cb?: (id: string) => Promise<void>
   ) => {
     setBusy(true);
-    teamCreate(value.team, value.process ?? '', async (id: string) => {
-      cb && (await cb(id));
-      setOpenAdd(false);
-    });
+    // Release reopens the click gate only. On develop this site never cleared
+    // remoteBusy at all; the busy tick did, once the request queue had
+    // drained. createOrg keeps pushing workflow steps, note categories and the
+    // group membership after this callback returns, so clearing remoteBusy
+    // here would idle the progress bar, re-enable the team buttons and let
+    // updateData start early.
+    teamCreate(
+      value.team,
+      value.process ?? '',
+      async (id: string) => {
+        try {
+          cb && (await cb(id));
+          setOpenAdd(false);
+        } finally {
+          releaseClickGate();
+        }
+      },
+      () => releaseClickGate()
+    );
   };
 
   const handleEmailChange = (e: ChangeEvent<HTMLInputElement>) => {

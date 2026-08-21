@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useGetGlobal, useGlobal } from '../../context/useGlobal';
+import { useWriteBusy } from '../../context/useWriteBusy';
 import {
   Tabs,
   Tab,
@@ -90,7 +91,7 @@ export function ConsultantCheck({ width }: IProps) {
   const [mediaId, setMediaId] = useState<string>('');
   const { getOrgDefault, setOrgDefault } = useOrgDefaults();
   const updateRecord = useUpdateRecord();
-  const [, setBusy] = useGlobal('remoteBusy');
+  const setBusy = useWriteBusy();
   const commitBusy = useRef(false);
   const { showMessage } = useSnackBar();
   const { localizedArtifactType } = useArtifactType();
@@ -120,7 +121,7 @@ export function ConsultantCheck({ width }: IProps) {
   };
 
   const handleChecked = (item: ArtifactTypeSlug) => async () => {
-    if (getGlobal('remoteBusy') || commitBusy.current) {
+    if (getGlobal('writeBusy') || commitBusy.current) {
       showMessage(ts.wait);
       return;
     }
@@ -171,12 +172,20 @@ export function ConsultantCheck({ width }: IProps) {
     } catch {
       // ignore errors here
     }
-    if (newApproved.length >= checkItems.length && !stepComplete(currentstep)) {
-      await setStepComplete(currentstep, true);
-      gotoNextStep();
+    // setStepComplete and gotoNextStep sit outside the try above and can throw,
+    // which would leave both guards set and refuse every later click.
+    try {
+      if (
+        newApproved.length >= checkItems.length &&
+        !stepComplete(currentstep)
+      ) {
+        await setStepComplete(currentstep, true);
+        gotoNextStep();
+      }
+    } finally {
+      setBusy(false);
+      commitBusy.current = false;
     }
-    setBusy(false);
-    commitBusy.current = false;
   };
 
   useEffect(() => {

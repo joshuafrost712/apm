@@ -72,6 +72,7 @@ describe('PlayButton', () => {
     projectsLoaded: [],
     projType: '',
     remoteBusy: false,
+    writeBusy: false,
     saveResult: undefined,
     snackAlert: undefined,
     snackMessage: (<></>) as React.JSX.Element,
