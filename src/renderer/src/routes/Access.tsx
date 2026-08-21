@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useContext, useRef } from 'react';
-import { useGlobal, useGetGlobal } from '../context/useGlobal';
+import { useGlobal } from '../context/useGlobal';
 import { useLocation } from 'react-router-dom';
 import { useAuth0, RedirectLoginOptions } from '@auth0/auth0-react';
 import { shallowEqual, useSelector } from 'react-redux';
@@ -108,12 +108,15 @@ export function Access() {
   const [isDeveloper] = useGlobal('developer');
   const [user] = useGlobal('user');
 
-  const [, setOfflineOnly] = useGlobal('offlineOnly');
+  // Read as a value, not through useGetGlobal: the routing effect below needs
+  // it in its dependency list, and both forms resolve to the same
+  // `changes[prop] ?? globalState[prop]`.
+  const [offlineOnly, setOfflineOnly] = useGlobal('offlineOnly');
   const [, setRemoteBusy] = useGlobal('remoteBusy');
   const [, setCompleted] = useGlobal('progress');
-  const getGlobal = useGetGlobal();
   const tokenCtx = useContext(TokenContext);
-  const { logout, accessToken, expiresAt, authSessionCleared } = tokenCtx.state;
+  const { logout, accessToken, expiresAt, authSessionCleared, email_verified } =
+    tokenCtx.state;
   const [importOpen, setImportOpen] = useState(false);
   const [view, setView] = useState('');
   const [curUser, setCurUser] = useState<UserD>();
@@ -131,6 +134,10 @@ export function Access() {
   const [goOnlineConfirmation, setGoOnlineConfirmation] =
     useState<React.MouseEvent<HTMLElement>>();
   const reloginRef = useRef(false);
+  // Guards for the routing effect below: the destination of a pending delayed
+  // navigate, and whether it has already asked for an automatic logout.
+  const scheduledRouteRef = useRef('');
+  const autoLogoutRef = useRef(false);
   const checkOnline = useCheckOnline('Access');
   const handleModeChange = (mode: ListMode) => {
     setListMode(mode);
@@ -418,23 +425,61 @@ export function Access() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [expiresAt, whichUsers, offline]);
 
-  if (tokenCtx.state.accessToken && !tokenCtx.state.email_verified) {
-    if (localStorage.getItem(LocalKey.loggedIn) === 'true')
-      navigate('/emailunverified');
-    else doLogout();
-  } else if (
-    (!isElectron && tokenCtx.state.authenticated()) ||
-    getGlobal('offlineOnly') ||
-    (isElectron && selectedUser !== '')
-  ) {
-    // replace so neither /access nor /loading lingers in history — a back
-    // traversal into either re-runs bootstrap and discards in-memory work.
-    setTimeout(() => navigate('/loading', { replace: true }), 200);
-  } else if (/Logout/i.test(view)) {
-    navigate('/logout');
-  } else if (whichUsers === '') {
-    setTimeout(() => navigate('/'), 200);
-  }
+  // Delayed navigations are scheduled at most once per destination. A timer
+  // that is already pending must not be restarted, or a burst of state changes
+  // would keep pushing the navigation further out; and the same destination
+  // must not be queued twice, which is what the render body used to do.
+  const scheduleNavigate = (to: string, replace?: boolean) => {
+    if (scheduledRouteRef.current === to) return;
+    scheduledRouteRef.current = to;
+    setTimeout(
+      () => navigate(to, replace ? { replace: true } : undefined),
+      200
+    );
+  };
+
+  // This chain used to run in the render body, so it re-ran on every render:
+  // each one scheduled another delayed navigate, and the `doLogout()` branch
+  // re-fired an IPC logout per render — and each of those opens two windows in
+  // the main process. As an effect it runs once per change in what it reads.
+  useEffect(() => {
+    if (accessToken && !email_verified) {
+      if (localStorage.getItem(LocalKey.loggedIn) === 'true')
+        navigate('/emailunverified');
+      else if (!autoLogoutRef.current) {
+        autoLogoutRef.current = true;
+        doLogout();
+      }
+      return;
+    }
+    if (
+      (!isElectron && tokenCtx.state.authenticated()) ||
+      offlineOnly ||
+      (isElectron && selectedUser !== '')
+    ) {
+      // replace so neither /access nor /loading lingers in history — a back
+      // traversal into either re-runs bootstrap and discards in-memory work.
+      scheduleNavigate('/loading', true);
+      return;
+    }
+    if (/Logout/i.test(view)) {
+      navigate('/logout');
+      return;
+    }
+    if (whichUsers === '') scheduleNavigate('/');
+    // `navigate` and `scheduleNavigate` are deliberately absent: useMyNavigate
+    // returns a new function identity every render, so depending on it would
+    // run this effect on every render again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    accessToken,
+    email_verified,
+    expiresAt,
+    offlineOnly,
+    selectedUser,
+    view,
+    whichUsers,
+  ]);
 
   const handleCurUser = () => {
     handleSelect(curUser?.id || '');

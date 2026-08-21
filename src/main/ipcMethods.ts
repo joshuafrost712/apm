@@ -375,10 +375,13 @@ export function ipcMethods(): void {
     } catch {
       createAuthWindow(hasUsed, email);
     } finally {
-      // Stay true until createWindow()/createAuthWindow() has actually
-      // closed the old window(s) and opened the replacement — resetting
-      // this before that finishes is what let window-all-closed's app.quit()
-      // fire mid-handoff (e.g. re-authenticating after "Go Offline").
+      // Stay true until createWindow()/createAuthWindow() has opened the
+      // replacement window — resetting this before that finishes is what let
+      // window-all-closed's app.quit() fire mid-handoff (e.g.
+      // re-authenticating after "Go Offline"). Those two now close the old
+      // window(s) on the replacement's first paint, which is after this
+      // returns; that is safe only because the replacement window already
+      // exists by then, so the window count never reaches zero.
       setLogingIn(false);
     }
   });
