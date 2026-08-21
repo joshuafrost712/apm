@@ -88,7 +88,7 @@ export function DataChanges(props: PropsWithChildren) {
     setDataDelay(newDelay);
 
     if (!remote) setBusy(false);
-    // the busy delay is increased by 10 times if we aren't connected yet
+    // the busy delay is doubled if we aren't connected yet
     // but should be because we have authenticated.
     setBusyDelay(
       remote && authenticated() ? defaultBusyDelay * (connected ? 1 : 2) : null

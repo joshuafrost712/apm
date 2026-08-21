@@ -17,6 +17,7 @@ export function Online(doCheck: boolean, cb: (result: boolean) => void): void {
   //until the user logs in or the override is true
   if (!doCheck) {
     cb(false);
+    return;
   }
 
   Axios.get(API_CONFIG.host + '/api/AmIOnline/', opts)
