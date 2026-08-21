@@ -6,11 +6,24 @@ import { appMenu } from './app-menu';
 import { ipcMethods } from './ipcMethods.js';
 import { checkMicrophonePermission } from './checkMicrophonePermission';
 import { setAuthProcessStrings } from './auth-strings.js';
+import { beginHandoff } from './windowHandoff.js';
 
 const localString = { addToDict: 'Add to dictionary' };
 
+// The windows this function created, i.e. the app's own renderer windows. A
+// handoff may only wait for the incoming window's paint when it cannot leave
+// two of these alive at the same time: they share one localStorage, one
+// IndexedDB database and the Orbit sync cursor, so an overlap risks lost
+// updates rather than merely costing memory. `schema.tsx` sets
+// localStorage 'migration' to 'WAIT' during module evaluation, which is
+// exactly the kind of write an already-running renderer must not see.
+const rendererWindowIds = new Set<number>();
+
 export function createWindow(): void {
   const existingWindows = BrowserWindow.getAllWindows();
+  const replacingARenderer = existingWindows.some((w) =>
+    rendererWindowIds.has(w.id)
+  );
 
   // Create the browser window.
   const mainWindow = new BrowserWindow({
@@ -28,15 +41,33 @@ export function createWindow(): void {
     },
   });
 
-  // close pre-existing windows
-  for (const w of existingWindows) {
-    w.close();
-  }
+  rendererWindowIds.add(mainWindow.id);
+  mainWindow.on('closed', () => {
+    rendererWindowIds.delete(mainWindow.id);
+  });
+
+  // Hold the outgoing window(s) until this one paints (see windowHandoff.ts).
+  // Closing them before 'ready-to-show' leaves the app with no window on
+  // screen for as long as the replacement takes to boot, which is most of the
+  // flashing during a login handoff. The fallback there does not reveal
+  // mainWindow, because an unpainted window is the flash being removed.
+  //
+  // Replacing another renderer is the exception and keeps the old immediate
+  // close, because waiting would run two renderers against the shared state
+  // named above. That is the re-login path where a refresh token is already in
+  // the keychain, and the offline fallbacks out of a login that never reached
+  // its page. Those still blank the screen while the replacement boots;
+  // removing that needs the renderer's own boot to tolerate an overlap, which
+  // is a change for the people who own that sequence.
+  const handoff = beginHandoff(existingWindows);
 
   appMenu();
 
+  if (replacingARenderer) handoff.complete();
+
   mainWindow.on('ready-to-show', () => {
     mainWindow.show();
+    handoff.complete();
   });
 
   mainWindow.webContents.setWindowOpenHandler((details) => {

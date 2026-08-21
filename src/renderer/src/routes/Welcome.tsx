@@ -307,9 +307,19 @@ export function Welcome() {
     [t.setupFactor2]: HelpTip(),
   };
 
-  if (!isElectron || whichUsers !== null) {
-    setTimeout(() => navigate('/access/' + whichUsers), 200);
-  }
+  // Scheduled in an effect, not in the render body: there it re-ran on every
+  // render, queueing a fresh delayed navigate each time. One per change of
+  // `whichUsers` is what was meant, and the cleanup drops a pending navigate
+  // whose destination the next choice has already replaced.
+  useEffect(() => {
+    if (isElectron && whichUsers === null) return;
+    const timer = setTimeout(() => navigate('/access/' + whichUsers), 200);
+    return () => clearTimeout(timer);
+    // `navigate` is deliberately absent: useMyNavigate returns a new function
+    // identity every render, so depending on it would restore the per-render
+    // rescheduling this change removes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [whichUsers]);
 
   return (
     <AppLayout>
