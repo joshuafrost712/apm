@@ -14,6 +14,7 @@ import {
 import ExitIcon from '@mui/icons-material/ExitToApp';
 import AccountIcon from '@mui/icons-material/AccountCircle';
 import ClearIcon from '@mui/icons-material/Clear';
+import RefreshIcon from '@mui/icons-material/Refresh';
 import { StyledMenu, StyledMenuItem } from '../control/StyledMenu';
 import UserAvatar from './UserAvatar';
 import { isElectron } from '../../api-variable';
@@ -60,6 +61,8 @@ export function UserMenu(props: IProps) {
   const users = useOrbitData<User[]>('user');
   const [orgRole] = useGlobal('orgRole'); //verified this is not used in a function 2/18/25
   const [developer] = useGlobal('developer');
+  const [isOffline] = useGlobal('offline'); //verified this is not used in a function
+  const [connected] = useGlobal('connected'); //verified this is not used in a function
   const [user] = useGlobal('user');
   const [, setMobileView] = useGlobal('mobileView');
   const [org] = useGlobal('organization');
@@ -195,6 +198,18 @@ export function UserMenu(props: IProps) {
                 getOrganizedBy(true)
               )}
             />
+          </StyledMenuItem>
+        )}
+        {/* A re-seed reads from the server. `offline` alone is not enough: the
+            network can be down with `offline` false, and Sources computes
+            goRemote without consulting `connected`, so the attempt would just
+            fail. */}
+        {!isOffline && connected && (
+          <StyledMenuItem id="refreshData" onClick={handleAction('Refresh')}>
+            <ListItemIcon>
+              <RefreshIcon fontSize="small" />
+            </ListItemIcon>
+            <ListItemText primary={t.refreshData} />
           </StyledMenuItem>
         )}
         {shift && !isElectron && (

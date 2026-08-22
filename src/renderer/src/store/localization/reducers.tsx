@@ -957,6 +957,7 @@ const initialState = {
 			"pwaReload": "Reload",
 			"pwaUpdateReady": "A new version is available.",
 			"orgRole": "Role:",
+			"refreshData": "Refresh Data",
 			"reliesOn": "{0} relies on other works",
 			"reportIssue": "Report an Issue",
 			"reports": "Reports",

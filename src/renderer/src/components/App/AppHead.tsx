@@ -5,7 +5,7 @@ import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import { AppBar, LinearProgress, Box, IconButton } from '@mui/material';
 import JSONAPISource from '@orbit/jsonapi';
 import { isElectron } from '../../../api-variable';
-import { IState, IViewModeStrings } from '../../model';
+import { ISharedStrings, IState, IViewModeStrings } from '../../model';
 import { TokenContext } from '../../context/TokenProvider';
 import { UnsavedContext } from '../../context/UnsavedContext';
 import { useGetGlobal, useGlobal } from '../../context/useGlobal';
@@ -24,10 +24,11 @@ import {
   useWaitForRemoteQueue,
   useMobile,
   drainQueuesForLogout,
+  queuesReadyForReload,
 } from '../../utils';
 import { useSnackBar } from '../../hoc/SnackBar';
 import { withBucket } from '../../hoc/withBucket';
-import { viewModeSelector } from '../../selector';
+import { sharedSelector, viewModeSelector } from '../../selector';
 import { ApmLogo } from '../../control/ApmLogo';
 import { spreadSx, rowSx, flexibleSx, rigidSx } from '../../control';
 import HelpMenu from '../HelpMenu';
@@ -61,6 +62,7 @@ export function AppHead({
   const navigate = useMyNavigate();
 
   const tv: IViewModeStrings = useSelector(viewModeSelector, shallowEqual);
+  const ts: ISharedStrings = useSelector(sharedSelector, shallowEqual);
   const orbitStatus = useSelector((state: IState) => state.orbit.status);
   const orbitErrorMsg = useSelector((state: IState) => state.orbit.message);
 
@@ -174,6 +176,13 @@ export function AppHead({
       });
       return;
     }
+    // A reload is already running here, and navigating to the route we are on
+    // does not remount it, so Loading's mount effect (guarded by its own
+    // `mounted` ref) would not re-run: the request would sit in localStorage
+    // and force an unasked-for re-seed at the next launch. Refused above the
+    // write below, because '/loading' is not a return path anyone wants
+    // remembered.
+    if (/Refresh/i.test(what) && lastpath === '/loading') return;
     if (!lastpath.endsWith('null')) {
       localStorage.setItem(localUserKey(LocalKey.url), lastpath);
     }
@@ -181,6 +190,33 @@ export function AppHead({
       if (/ClearLogout/i.test(what)) {
         forceLogin();
         setView('Logout');
+      } else if (/Refresh/i.test(what)) {
+        // Same full re-seed as a fresh login, without the logout. checkSavedFn
+        // settles unsaved editor state first; then the queues must be empty,
+        // because LoadData replaces local records with the server's copy and a
+        // write still in flight would be overwritten by its own pre-edit value.
+        // Refuse rather than skip the queue: a reload is deferrable, a logout
+        // is not, which is why this is not drainQueuesForLogout.
+        checkSavedFn(() => {
+          void queuesReadyForReload(
+            waitForRemoteQueue,
+            waitForDataChangesQueue,
+            coordinator,
+            'refresh data'
+          ).then((ready) => {
+            if (!ready) {
+              showMessage(ts.wait);
+              return;
+            }
+            localStorage.setItem(LocalKey.reloadData, 'true');
+            // replace, per the invariant Loading.tsx states at its own
+            // navigate calls: /loading must not stay on the history stack, or a
+            // back gesture re-enters it and re-runs the bootstrap. LoadComplete
+            // consumes the entry on the success path, but a load that fails
+            // before it would leave this one behind.
+            navigate('/loading', { replace: true });
+          });
+        });
       } else if (/Clear/i.test(what)) {
         if (resetRequests) resetRequests().then(() => setView(what));
       } else if (/Logout/i.test(what)) {

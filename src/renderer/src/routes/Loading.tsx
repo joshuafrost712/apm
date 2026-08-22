@@ -124,9 +124,29 @@ export function Loading() {
   const [inviteError, setInviteError] = useState('');
   const mounted = useRef(0);
   const authFailureHandled = useRef(false);
+  const heldLoadComplete = useRef(false);
   const getGlobal = useGetGlobal();
   const forceDataChanges = useDataChanges();
   const { expiresAt } = tokenCtx.state;
+
+  // Give the flag back when a held load ends without reaching LoadComplete.
+  // LoadData returns false on a 401 and on an exhausted network retry, and the
+  // 401 path dispatches no orbit error, so nothing else would notice and the
+  // user would keep working with the sync poller switched off until relaunch.
+  //
+  // Called at the load's terminal points, deliberately not from an unmount
+  // cleanup. Two reasons: AppLayout renders AppHead on /loading, so one click
+  // on the logo unmounts this route mid-LoadData and would restart the poller
+  // into a re-seed that is still writing; and under StrictMode a cleanup runs
+  // between the two setups, handing the flag straight back while the re-run
+  // mount effect early-returns on `mounted`, which would leave the hold inert
+  // in every development session.
+  const releaseLoadComplete = () => {
+    if (heldLoadComplete.current) {
+      heldLoadComplete.current = false;
+      setLoadComplete(true);
+    }
+  };
 
   const handleAuthFailure = () => {
     // invalidateOnlineSession() now calls forceLogin() itself; guard against
@@ -134,6 +154,7 @@ export function Loading() {
     localStorage.removeItem(LocalKey.goingOnline);
     setCompleted(0);
     setRemoteBusy(false);
+    releaseLoadComplete();
     setUser('');
     setOrbitRetries(OrbitNetworkErrorRetries);
     const alreadyInvalidated = tokenCtx.state.expiresAt === -1;
@@ -217,6 +238,25 @@ export function Loading() {
     if (mounted.current > 0) return;
     if (!offline && (!accessToken || !authenticated())) return;
     mounted.current += 1;
+    // A previous visit that never reached LoadComplete (LoadData returns false
+    // on a 401 without dispatching an orbit error) leaves fetchResults set with
+    // its old goRemote. Arriving from inside the app, the effect below would
+    // fire on those stale results at mount and run finishRemoteLoad against
+    // them, concurrently with the Sources() run started just after. Clearing
+    // first costs nothing on the login path, where they are already undefined.
+    orbitComplete();
+    if (getGlobal('loadComplete')) {
+      // Only a reload requested from inside the app arrives with this true; on
+      // the login path main.tsx has already seeded it false. DataChanges.tsx
+      // gates its sync poller on `connected && loadComplete`, and a poller
+      // writing to memory while LoadData re-seeds it is the one thing this
+      // route has always been able to assume was not happening. Held rather
+      // than simply cleared, because before this nothing but LoadComplete ever
+      // set it back to true, so a load that failed would have left the poller
+      // switched off for the rest of the session.
+      heldLoadComplete.current = true;
+      setLoadComplete(false);
+    }
     if (!offline) {
       const decodedToken = jwtDecode(accessToken || '') as IToken;
       setExpireAt(decodedToken.exp);
@@ -293,6 +333,9 @@ export function Loading() {
 
   const LoadComplete = () => {
     setCompleted(100);
+    // The load reached its successful end, so the hold is discharged here
+    // rather than released; setLoadComplete(true) is the release.
+    heldLoadComplete.current = false;
     setLoadComplete(true);
     orbitComplete();
     //state inviteError not set yet...so use this
@@ -403,6 +446,10 @@ export function Loading() {
               setOrbitRetries
             ).then((ok) => {
               if (ok) LoadComplete();
+              // LoadData resolves false on a 401 and on an exhausted network
+              // retry. This is the terminal point for those: the load is over
+              // and LoadComplete will not run, so a held flag is released here.
+              else releaseLoadComplete();
             });
           });
         })
@@ -413,6 +460,7 @@ export function Loading() {
             return;
           }
           if (isOrbitQueueCancelled(ex)) return;
+          releaseLoadComplete();
           if (isRetryableError(ex)) {
             setOrbitRetries(OrbitNetworkErrorRetries - 1);
             if (isFetchNetworkError(ex)) {
@@ -464,7 +512,14 @@ export function Loading() {
     if (orbitErrorMsg) {
       setRemoteBusy(false);
       setCompleted(0);
+      // The one failure this route's own terminal points cannot see: an error
+      // dispatched from inside Sources() leaves orbitErrorMsg set, which makes
+      // processBackup do nothing at all, so neither LoadComplete nor the
+      // LoadData branches ever run. releaseLoadComplete is a fresh closure each
+      // render and reads only a ref, so it stays out of the dep list.
+      releaseLoadComplete();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orbitErrorMsg, setCompleted, setRemoteBusy]);
 
   useEffect(() => {
