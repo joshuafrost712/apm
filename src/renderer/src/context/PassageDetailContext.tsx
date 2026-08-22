@@ -73,6 +73,7 @@ import {
   mediaRows,
   oneMediaRow,
   resourceRows,
+  vernacularRow,
 } from '../components/PassageDetail/Internalization';
 import Confirm from '../components/AlertDialog';
 import StepNavigationConfirmDialog from '../components/PassageDetail/StepNavigationConfirmDialog';
@@ -356,12 +357,9 @@ const PassageDetailProvider = (props: IProps) => {
 
     if (step && tool !== ToolSlug.Resource && tool !== ToolSlug.Transcribe) {
       //this does a bunch of stuff...don't just set it in the state above...
-      if (
-        state.rowData.length > 0 &&
-        state.rowData[0] !== undefined &&
-        state.rowData[0].isVernacular
-      ) {
-        setSelected(state.rowData[0].id, PlayInPlayer.yes);
+      const vern = vernacularRow(state.rowData);
+      if (vern) {
+        setSelected(vern.id, PlayInPlayer.yes);
       } else setSelected('', PlayInPlayer.yes);
     }
     segmentsCb.current = undefined;
@@ -1173,10 +1171,7 @@ const PassageDetailProvider = (props: IProps) => {
         }).sort((i, j) => i.sequenceNum - j.sequenceNum)
       );
 
-      const mediafileId =
-        newData.length > 0 && (newData[0] as IRow).isVernacular
-          ? (newData[0] as IRow).id
-          : '';
+      const mediafileId = vernacularRow(newData as IRow[])?.id ?? '';
       const i = state.selected
         ? newData.findIndex((r) => r.mediafile.id === state.selected)
         : state.index;

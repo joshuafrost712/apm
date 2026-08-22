@@ -82,7 +82,13 @@ export const oneMediaRow = ({
     passageId: (r ? related(r, 'passage') : related(media, 'passage')) || '',
     isComment: typeNameSlug === 'comment',
     isKeyTerm: typeNameSlug === 'keyterm',
-    isVernacular: typeNameSlug === '' || typeNameSlug === 'vernacular',
+    // Vernacular is the absence of an artifactType relationship (VernacularTag),
+    // so test the relationship rather than the resolved slug. typeNameSlug is ''
+    // both when there is no relationship and when there is one we cannot resolve
+    // because the artifacttype record is not in the local cache, and treating the
+    // second as vernacular puts back-translation audio in the vernacular slot.
+    // This matches the sort in mediaRows below and IsVernacularMedia in crud.
+    isVernacular: typId === VernacularTag || typeNameSlug === 'vernacular',
     isText: isVisual(media),
     sourceVersion: sourceversion,
   });
@@ -127,6 +133,59 @@ export const mediaRows = (props: MediaProps) => {
     });
   return newRow;
 };
+
+/**
+ * The row to load as the passage's primary audio: the first vernacular row that
+ * is not derived from another recording.
+ *
+ * isVernacular above cannot carry this alone. When a recording is saved with an
+ * artifact type that could not be resolved, the `if (artifactTypeId)` guard in
+ * crud/useOfflnMediafileCreate.ts skips the relationship entirely, so the file
+ * has no artifactType at all and is vernacular by every test we have. It also
+ * takes the next vernacular version number, so the sort in mediaRows puts it
+ * ahead of the real vernacular.
+ *
+ * sourceMedia is what still tells them apart. No caller that records the
+ * vernacular passes a sourceMediaId, while every derived tool does. The six
+ * JSX sites that pass one are PassageDetailItem.tsx:502 and :613,
+ * CarefulSpeechControls.tsx:315, LwcTranslationControls.tsx:137,
+ * PassageDetailGuidedPhraseRecord.tsx:1741 and
+ * PassageDetailLwcTranslation.tsx:631, and none of them can resolve their
+ * artifact type to Vernacular. The relationship itself is written in only
+ * three places: crud/useOfflnMediafileCreate.ts:103, store/upload/actions.tsx:403
+ * and ./useProjectResourceSave.ts:210. So a row with a source is a take of
+ * something else, whatever its artifact type says.
+ *
+ * The `resource` test keeps this to the media section. Callers pass
+ * mediaRows(...) concatenated with resourceRows(...), and a section resource
+ * can reach the same untyped state by the same upload path: for example
+ * ../Prompt/PassageDetailPromptAdmin.tsx:89 resolves its artifact type as
+ * `getTypeId(ArtifactTypeSlug.Resource) || ''`, an id of '' is dropped by the
+ * guard at crud/useOfflnMediafileCreate.ts:93, and :182 then attaches that
+ * untyped mediafile with AddSectionResource. ./PassageDetailArtifacts.tsx:683
+ * does the same for an uploaded resource. Those rows have no sourceMedia, so
+ * the clause above does not exclude them, and they would be loaded as the
+ * passage's audio whenever no real vernacular exists.
+ *
+ * Note this is the no-relationship case, not the unresolvable one: after the
+ * isVernacular change above, an unresolvable type is already not-vernacular.
+ * Note too that ./useProjectResourceSave.ts is NOT one of these paths, even
+ * though it can leave a resource untyped, because it writes sourceMedia on the
+ * same record at :210.
+ *
+ * `resource` is null on mediaRows rows and set on resourceRows rows, which is
+ * the distinction. The id test is belt and braces: getResources drops
+ * resources whose mediafile is missing before resourceRows sees them, so an
+ * empty id should not occur.
+ */
+export const vernacularRow = (rows: IRow[]): IRow | undefined =>
+  rows.find(
+    (r) =>
+      Boolean(r?.id) &&
+      !r.resource &&
+      r.isVernacular &&
+      !related(r.mediafile, 'sourceMedia')
+  );
 
 interface IProps extends DataProps {
   res: SectionResourceD[];
