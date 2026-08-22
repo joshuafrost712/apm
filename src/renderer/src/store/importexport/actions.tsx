@@ -45,6 +45,7 @@ import { errStatus, errorStatus } from '../AxiosStatus';
 import Memory from '@orbit/memory';
 import IndexedDBSource from '@orbit/indexeddb';
 import { electronExport } from './electronExport';
+import { removableProjectMedia } from './removableProjectMedia';
 import {
   remoteIdGuid,
   related,
@@ -1360,17 +1361,12 @@ export const importProjectToElectron =
       )
         .filter((psc) => passageids.includes(related(psc, 'passage')))
         .map((p) => p.id);
-      const mediaids = (
+      const mediaids = removableProjectMedia(
         memory.cache.query((q) => q.findRecords('mediafile')) as (MediaFile &
-          InitializedRecord)[]
-      )
-        .filter(
-          (m) =>
-            planids.includes(related(m, 'plan')) &&
-            related(m, 'artifacttype') !==
-              getTypeId(ArtifactTypeSlug.IntellectualProperty)
-        )
-        .map((m) => m.id);
+          InitializedRecord)[],
+        planids,
+        getTypeId(ArtifactTypeSlug.IntellectualProperty)
+      ).map((m) => m.id);
       const discussionids = (
         memory.cache.query((q) => q.findRecords('discussion')) as (Discussion &
           InitializedRecord)[]
