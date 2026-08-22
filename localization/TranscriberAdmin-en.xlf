@@ -4618,6 +4618,12 @@
             <target/>
          </segment>
       </unit>
+      <unit id="main.refreshData">
+         <segment>
+            <source>Refresh Data</source>
+            <target/>
+         </segment>
+      </unit>
       <unit id="main.reliesOn">
          <segment>
             <source>{0} relies on other works</source>

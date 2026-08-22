@@ -41,6 +41,7 @@ const mockMainStrings = new LocalizedStrings({
     switchUser: 'Switch User',
     clearCache: 'Clear Cache',
     clearLogout: 'Clear Logout',
+    refreshData: 'Refresh Data',
     privacy: 'Privacy',
     terms: 'Terms',
     orgRole: 'Role',
@@ -343,6 +344,53 @@ describe('UserMenu', () => {
     cy.get('#userMenu').click();
     cy.get('#logout').click();
     cy.wrap(mockAction).should('have.been.calledWith', 'Logout');
+  });
+
+  it('should display refresh data menu item without holding shift', () => {
+    // The point of the item: the only existing route to a full re-seed is
+    // "Clear Logout", which is shift-gated and logs the user out. If this ever
+    // becomes shift-gated, the defect it fixes is back.
+    const initialState = createInitialState();
+    mountUserMenu(initialState);
+
+    cy.get('#userMenu').click();
+    cy.get('#refreshData').should('be.visible');
+    cy.contains('Refresh Data').should('be.visible');
+    cy.get('#clrLogout').should('not.exist');
+  });
+
+  it('should call action with Refresh when refresh data is clicked', () => {
+    const initialState = createInitialState();
+    mountUserMenu(initialState);
+
+    cy.get('#userMenu').click();
+    cy.get('#refreshData').click();
+    cy.wrap(mockAction).should('have.been.calledWith', 'Refresh');
+  });
+
+  it('should not display refresh data menu item when offline', () => {
+    // A re-seed reads from the server, so offline it can only mislead.
+    const initialState = createInitialState({ offline: true });
+    mountUserMenu(initialState);
+
+    cy.get('#userMenu').click();
+    cy.get('#refreshData').should('not.exist');
+    cy.contains('My Account').should('be.visible');
+  });
+
+  it('should not display refresh data menu item when disconnected', () => {
+    // `offline` is the user's mode; `connected` is whether the network is
+    // actually there. Sources computes goRemote without consulting connected,
+    // so offering the item here would only produce a failed load.
+    const initialState = createInitialState({
+      offline: false,
+      connected: false,
+    });
+    mountUserMenu(initialState);
+
+    cy.get('#userMenu').click();
+    cy.get('#refreshData').should('not.exist');
+    cy.contains('My Account').should('be.visible');
   });
 
   it('should display privacy and terms menu items', () => {

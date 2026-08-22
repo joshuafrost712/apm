@@ -15,6 +15,7 @@ export enum LocalKey {
   errorLog = 'errorLog', // current error log file name
   authId = 'auth-id', // current auth identity
   inviteId = 'inviteId', // id of invitation
+  reloadData = 'reloadData', // user asked for a full data reload without a logout
   inviteError = 'inviteError', // save error we had while accepting invite
   userId = 'user-id', // guid for current user
   onlineUserId = 'online-user-id', // user id last time we went online"

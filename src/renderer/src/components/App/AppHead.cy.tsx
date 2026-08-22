@@ -3,8 +3,8 @@ import AppHead from './AppHead';
 import { GlobalProvider } from '../../context/GlobalContext';
 import { Provider } from 'react-redux';
 import { legacy_createStore as createStore, combineReducers } from 'redux';
-import { MemoryRouter } from 'react-router-dom';
-import { LocalKey } from '../../utils';
+import { MemoryRouter, useLocation } from 'react-router-dom';
+import { LocalKey, localUserKey } from '../../utils';
 import Coordinator from '@orbit/coordinator';
 import Memory from '@orbit/memory';
 import bugsnagClient from '../../auth/bugsnagClient';
@@ -56,6 +56,13 @@ const createMockMemory = (planId?: string, planName?: string): Memory => {
   } as unknown as Memory;
 };
 
+// Reports the router's current path, so a test can assert that AppHead
+// navigated rather than only that it wrote to localStorage.
+const LocationProbe = () => {
+  const { pathname } = useLocation();
+  return <div data-testid="location" data-pathname={pathname} />;
+};
+
 const mockCoordinator = {
   getSource: (sourceName?: string) => {
     if (sourceName === 'remote') {
@@ -87,6 +94,7 @@ const mockMainStrings = new LocalizedStrings({
     course: 'Course',
     about: 'About',
     reportWhenOnline: 'Report when online',
+    refreshData: 'Refresh Data',
     version: 'Version {0} - {1}',
     copyClipboard: 'Copy to clipboard',
     team: 'Team',
@@ -99,6 +107,7 @@ const mockSharedStrings = new LocalizedStrings({
   en: {
     admin: 'Admin',
     mustBeOnline: 'Must be online',
+    wait: 'Please wait for action to finish.',
   },
 });
 
@@ -330,6 +339,7 @@ describe('AppHead', () => {
                 <TokenContext.Provider value={mockTokenContextValue as any}>
                   <TeamContext.Provider value={mockTeamContextValue as any}>
                     <AppHead {...props} />
+                    <LocationProbe />
                   </TeamContext.Provider>
                 </TokenContext.Provider>
               </UnsavedProvider>
@@ -444,6 +454,76 @@ describe('AppHead', () => {
     mountAppHead(createInitialState(), ['/team']);
 
     cy.get('#userMenu').should('be.visible');
+  });
+
+  // The user-visible half of the membership-refresh fix. Sources.tsx turns the
+  // reloadData key into goRemote, which is the full re-seed a fresh login gets;
+  // without the key set here, clicking Refresh Data would navigate to /loading
+  // and quietly restore from the local backup instead, which is the same stale
+  // team list the user was trying to escape.
+  it('should record the reload request when Refresh Data is clicked', () => {
+    mountAppHead(createInitialState(), ['/team']);
+
+    cy.window().then((win) => {
+      win.localStorage.removeItem(LocalKey.reloadData);
+    });
+    cy.get('#userMenu').click();
+    cy.get('#refreshData').click();
+
+    cy.window()
+      .its(`localStorage.${LocalKey.reloadData}`)
+      .should('equal', 'true');
+    // Assert the navigation too. Without this, deleting navigate('/loading')
+    // leaves the whole suite green while the feature does nothing.
+    cy.get('[data-testid="location"]').should(
+      'have.attr',
+      'data-pathname',
+      '/loading'
+    );
+  });
+
+  it('should not act on Refresh when already on /loading', () => {
+    // navigate('/loading') from /loading does not remount the route, so
+    // Loading's `mounted` ref keeps its effect from re-running and the request
+    // would survive in localStorage to force an unasked-for re-seed next launch.
+    mountAppHead(createInitialState(), ['/loading']);
+
+    cy.window().then((win) => {
+      win.localStorage.removeItem(LocalKey.reloadData);
+      // A real return path, to prove refusing does not overwrite it with
+      // '/loading' — which LoadComplete would reject, dropping the user on
+      // /team instead of the plan they were in.
+      win.localStorage.setItem(localUserKey(LocalKey.url), '/plan/abc-123/0');
+    });
+    cy.get('#userMenu').click();
+    cy.get('#refreshData').click();
+
+    cy.window()
+      .its(`localStorage.${LocalKey.reloadData}`)
+      .should('be.undefined');
+    cy.window().then((win) => {
+      expect(win.localStorage.getItem(localUserKey(LocalKey.url))).to.equal(
+        '/plan/abc-123/0'
+      );
+    });
+  });
+
+  it('should remember the current path so the reload returns there', () => {
+    // Refresh must go down the ordinary menu chain, which records the current
+    // path first; Loading's LoadComplete reads it back to decide where to land.
+    // Asserted on /team rather than a /plan path only because mounting AppHead
+    // at /plan makes HelpMenu call remoteIdGuid against a mock memory with no
+    // keyMap and throw — a fixture limit, not behaviour of this change.
+    mountAppHead(createInitialState(), ['/team']);
+
+    cy.get('#userMenu').click();
+    cy.get('#refreshData').click();
+
+    cy.window().then((win) => {
+      expect(win.localStorage.getItem(localUserKey(LocalKey.url))).to.equal(
+        '/team'
+      );
+    });
   });
 
   it('should not show UserMenu on home route', () => {

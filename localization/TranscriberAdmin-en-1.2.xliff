@@ -5386,6 +5386,13 @@
                <context context-type="sourcefile">UserMenu.tsx</context>
             </context-group>
          </trans-unit>
+         <trans-unit id="main.refreshData">
+            <source>Refresh Data</source>
+            <target/>
+            <context-group>
+               <context context-type="sourcefile">UserMenu.tsx</context>
+            </context-group>
+         </trans-unit>
          <trans-unit id="main.reliesOn">
             <source>{0} relies on other works</source>
             <target/>

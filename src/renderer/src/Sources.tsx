@@ -304,6 +304,11 @@ const sourcesImpl = async (
 
   if (!offline) {
     resetUnauthorizedRetry();
+    // RestoreBackupOnMount may still be pulling IndexedDB. Finish that before
+    // deactivate() closes the backup DB ("IndexedDB database is not yet open").
+    if (isElectron) {
+      await restoreBackup(coordinator);
+    }
     if (coordinator.sourceNames.includes('remote')) {
       await removeOrbitRemote(coordinator, false);
     }
@@ -427,9 +432,23 @@ const sourcesImpl = async (
         })
       );
   } //!offline
+  // A user-requested data reload (UserMenu -> Refresh Data) takes the same
+  // full re-seed path a fresh login takes, without making the user log out.
+  // Until now the only way to reach it was to clear authId, which is why
+  // "Log Out and Force Data Reload" and an ordinary logout/login were the only
+  // ways to see a newly-granted team membership.
+  const reloadRequested = localStorage.getItem(LocalKey.reloadData) !== null;
   let goRemote =
     !offline &&
-    (userToken !== tokData.sub || localStorage.getItem('inviteId') !== null);
+    (userToken !== tokData.sub ||
+      localStorage.getItem('inviteId') !== null ||
+      reloadRequested);
+  // Consume the request only once we are actually going remote. Leaving it set
+  // would re-seed on every launch; clearing it while still offline would drop a
+  // request that cannot be served yet.
+  if (!offline && reloadRequested) {
+    localStorage.removeItem(LocalKey.reloadData);
+  }
   if (!goRemote) {
     console.log('using backup');
     if (!isElectron) {
@@ -451,6 +470,9 @@ const sourcesImpl = async (
 
   if (!coordinator.activated)
     await coordinator.activate({ logLevel: LogLevel.Warnings });
+  if (typeof backup?.cache?.openDB === 'function') {
+    await backup.cache.openDB();
+  }
 
   console.log('Coordinator will log warnings');
 

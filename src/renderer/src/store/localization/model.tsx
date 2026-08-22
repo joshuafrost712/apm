@@ -906,6 +906,7 @@ export interface IMainStrings extends Localize.LocalizedStringsMethods {
     "pwaReload": string;
     "pwaUpdateReady": string;
     "orgRole": string;
+    "refreshData": string;
     "reliesOn": string;
     "reportIssue": string;
     "reports": string;
