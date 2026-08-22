@@ -7,7 +7,11 @@ import os from 'os';
 
 const redirectUri = 'http://localhost/callback';
 
-const keytarService = 'electron-openid-oauth';
+// APM Fast build: distinct keychain service so this app does not share the
+// installed Audio Project Manager's refresh token. Both point at the production
+// API, so without this a logout in one invalidates the other's session and the
+// fallback app stops being a fallback.
+const keytarService = 'electron-openid-oauth-apm-fast';
 const keytarAccount = os.userInfo().username;
 const { apiIdentifier, auth0Domain, desktopId } = envVariables;
 
